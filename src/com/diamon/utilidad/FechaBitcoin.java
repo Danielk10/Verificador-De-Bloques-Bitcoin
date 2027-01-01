@@ -1,196 +1,87 @@
 package com.diamon.utilidad;
 
-import java.util.Date;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 
+/**
+ * Utilidad de fechas y marcas de tiempo (Unix Epoch en UTC) para cabeceras de bloques Bitcoin.
+ * Integra la funcionalidad del proyecto Fecha-Bitcoin corrigiendo los problemas de zona horaria,
+ * truncado de digitos, desbordamiento de int y API obsoleta java.util.Date.
+ */
 public class FechaBitcoin {
 
+	public static final ZoneId ZONA_UTC = ZoneOffset.UTC;
+	public static final ZoneId ZONA_CARACAS = ZoneId.of("America/Caracas");
+
+	private static final DateTimeFormatter FORMATO_FECHA = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
 	public FechaBitcoin() {
-		// TODO Auto-generated constructor stub
 	}
 
+	/**
+	 * Convierte una fecha/hora en UTC a timestamp Unix en segundos (uint32 en Bitcoin).
+	 */
+	public long fechaUtcATimestamp(int dia, int mes, int ano, int hora, int minutos, int segundos) {
+		return LocalDateTime.of(ano, mes, dia, hora, minutos, segundos).toEpochSecond(ZoneOffset.UTC);
+	}
+
+	/**
+	 * Convierte una fecha/hora local de la zona indicada a timestamp Unix en segundos (UTC).
+	 * Usa la base de datos IANA de la JVM, por lo que cambios historicos como America/Caracas
+	 * (UTC-4:30 antes de 2016-05-01 y UTC-4:00 despues) se manejan automaticamente.
+	 */
+	public long fechaLocalATimestamp(int dia, int mes, int ano, int hora, int minutos, int segundos, ZoneId zona) {
+		LocalDateTime local = LocalDateTime.of(ano, mes, dia, hora, minutos, segundos);
+		ZonedDateTime zdt = local.atZone(zona);
+		return zdt.toEpochSecond();
+	}
+
+	/**
+	 * Devuelve el timestamp Unix actual en segundos (UTC).
+	 */
+	public long timestampAhora() {
+		return Instant.now().getEpochSecond();
+	}
+
+	/**
+	 * Formatea un timestamp Unix (en segundos) como fecha/hora en UTC.
+	 */
+	public String formatearUtc(long timestampSegundos) {
+		return formatearZona(timestampSegundos, ZONA_UTC);
+	}
+
+	/**
+	 * Formatea un timestamp Unix (en segundos) en la zona horaria indicada incluyendo su offset.
+	 */
+	public String formatearZona(long timestampSegundos, ZoneId zona) {
+		ZonedDateTime zdt = Instant.ofEpochSecond(timestampSegundos).atZone(zona);
+		String offset = zdt.getOffset().getId();
+		if ("Z".equals(offset)) {
+			return zdt.format(FORMATO_FECHA) + " UTC";
+		}
+		return zdt.format(FORMATO_FECHA) + " (" + zona.getId() + " UTC" + offset + ")";
+	}
+
+	/**
+	 * Alias compatible: interpreta la fecha/hora recibida como UTC y devuelve segundos Unix.
+	 */
 	public long getTiempoMaster(int dia, int mes, int ano, int hora, int minutos, int segundos) {
-
-		int tm = minutos;
-
-		mes = mes - 1;
-
-		int tiemp = 1462086000;
-
-		int ti = 0;
-
-		int ta = 0;
-
-		if (ano >= 2000) {
-
-			ta = ano - 2000;
-
-			ta = 100 + ta;
-
-		}
-
-		if (ano < 2000) {
-
-			ta = ano - 1900;
-
-		}
-
-		Date fechac = new Date();
-
-		fechac.setYear(ta);
-
-		fechac.setMonth(mes);
-
-		fechac.setDate(dia);
-
-		fechac.setHours(hora);
-
-		fechac.setMinutes(minutos);
-
-		fechac.setSeconds(segundos);
-
-		StringBuilder numero = new StringBuilder();
-
-		String t = "" + fechac.getTime();
-
-		numero.append(t.charAt(0));
-		numero.append(t.charAt(1));
-		numero.append(t.charAt(2));
-		numero.append(t.charAt(3));
-		numero.append(t.charAt(4));
-		numero.append(t.charAt(5));
-		numero.append(t.charAt(6));
-		numero.append(t.charAt(7));
-		numero.append(t.charAt(8));
-		numero.append(t.charAt(9));
-
-		ti = Integer.parseInt(numero.toString());
-
-		
-		
-		
-		
-		
-		
-		
-		
-		if (ti < tiemp) {
-
-			tm = minutos - 30;
-
-		}
-		
-		
-		
-		
-		
-		
-		
-		
-
-		Date fecha = new Date();
-
-		fecha.setYear(ta);
-
-		fecha.setMonth(mes);
-
-		fecha.setDate(dia);
-
-		fecha.setHours(hora);
-
-		fecha.setMinutes(tm);
-
-		fecha.setSeconds(segundos);
-
-		int tiempoMaster = 0;
-
-		StringBuilder numeroMaster = new StringBuilder();
-
-		String tM = "" + fecha.getTime();
-
-		numeroMaster.append(tM.charAt(0));
-		numeroMaster.append(tM.charAt(1));
-		numeroMaster.append(tM.charAt(2));
-		numeroMaster.append(tM.charAt(3));
-		numeroMaster.append(tM.charAt(4));
-		numeroMaster.append(tM.charAt(5));
-		numeroMaster.append(tM.charAt(6));
-		numeroMaster.append(tM.charAt(7));
-		numeroMaster.append(tM.charAt(8));
-		numeroMaster.append(tM.charAt(9));
-
-		tiempoMaster = Integer.parseInt(numeroMaster.toString());
-
-		return tiempoMaster;
-
+		return fechaUtcATimestamp(dia, mes, ano, hora, minutos, segundos);
 	}
 
+	/**
+	 * Alias compatible: si todos los campos son 0 devuelve el timestamp UTC actual;
+	 * de lo contrario convierte la fecha/hora recibida en UTC.
+	 */
 	public long getTiempoMasterNuevo(int dia, int mes, int ano, int hora, int minutos, int segundos) {
-
-		Date fecha = null;
-
-		int ta = 0;
-
-		if (ano >= 2000) {
-
-			ta = ano - 2000;
-
-			ta = 100 + ta;
-
+		if (dia == 0 && mes == 0 && ano == 0 && hora == 0 && minutos == 0 && segundos == 0) {
+			return timestampAhora();
 		}
-
-		if (ano < 2000) {
-
-			ta = ano - 1900;
-
-		}
-
-		if (dia != 0 || mes != 0 || ano != 0 || hora != 0 || minutos != 0 || segundos != 0) {
-
-			fecha = new Date();
-
-			fecha.setDate(dia);
-
-			mes = mes - 1;
-
-			fecha.setMonth(mes);
-
-			fecha.setYear(ta);
-
-			ano = fecha.getYear();
-
-			fecha.setHours(hora);
-
-			fecha.setMinutes(minutos);
-
-			fecha.setSeconds(segundos);
-
-		} else {
-
-			fecha = new Date();
-
-		}
-
-		int tiempoMaster = 0;
-
-		StringBuilder numeroMaster = new StringBuilder();
-
-		String tM = "" + fecha.getTime();
-
-		numeroMaster.append(tM.charAt(0));
-		numeroMaster.append(tM.charAt(1));
-		numeroMaster.append(tM.charAt(2));
-		numeroMaster.append(tM.charAt(3));
-		numeroMaster.append(tM.charAt(4));
-		numeroMaster.append(tM.charAt(5));
-		numeroMaster.append(tM.charAt(6));
-		numeroMaster.append(tM.charAt(7));
-		numeroMaster.append(tM.charAt(8));
-		numeroMaster.append(tM.charAt(9));
-
-		tiempoMaster = Integer.parseInt(numeroMaster.toString());
-
-		return tiempoMaster;
-
+		return fechaUtcATimestamp(dia, mes, ano, hora, minutos, segundos);
 	}
 
 }

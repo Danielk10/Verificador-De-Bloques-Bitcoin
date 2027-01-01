@@ -1,146 +1,155 @@
 package com.diamon.cifrado;
 
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import com.diamon.utilidad.Binario;
 
+/**
+ * Construye la cabecera de 80 bytes de un bloque Bitcoin, calcula su doble SHA-256,
+ * valida la prueba de trabajo (hash < target) y permite buscar el nonce valido.
+ */
 public class CifradoSha256ProtocoloBitcoin {
 
-	private Binario binario;
+	public static final long MAX_NONCE = 0xFFFFFFFFL;
+
+	private final Binario binario;
 
 	public CifradoSha256ProtocoloBitcoin() {
-
-		binario = new Binario();
-
+		this.binario = new Binario();
 	}
 
+	public static MessageDigest crearSha256() {
+		try {
+			return MessageDigest.getInstance("SHA-256");
+		} catch (NoSuchAlgorithmException e) {
+			throw new IllegalStateException("Algoritmo SHA-256 no disponible en esta JVM.", e);
+		}
+	}
+
+	/**
+	 * Construye la cabecera binaria de 80 bytes en el formato interno de Bitcoin (little-endian).
+	 */
+	public byte[] construirCabecera(long version, String hashBloqueAnteriorHex, String merkleRootHex,
+			long marcaDeTiempoSegundos, long bits, long nonce) {
+		byte[] prevBlockLE = validarYInvertir32Bytes(hashBloqueAnteriorHex, "Hash del bloque anterior");
+		byte[] merkleRootLE = validarYInvertir32Bytes(merkleRootHex, "Merkle Root");
+
+		ByteBuffer buffer = ByteBuffer.allocate(80).order(ByteOrder.LITTLE_ENDIAN);
+		buffer.putInt((int) (version & 0xFFFFFFFFL));
+		buffer.put(prevBlockLE);
+		buffer.put(merkleRootLE);
+		buffer.putInt((int) (marcaDeTiempoSegundos & 0xFFFFFFFFL));
+		buffer.putInt((int) (bits & 0xFFFFFFFFL));
+		buffer.putInt((int) (nonce & 0xFFFFFFFFL));
+		return buffer.array();
+	}
+
+	private byte[] validarYInvertir32Bytes(String hex, String nombreCampo) {
+		byte[] bytes = Binario.hexToBytes(hex);
+		if (bytes.length != 32) {
+			throw new IllegalArgumentException(
+					nombreCampo + " debe tener exactamente 32 bytes (64 caracteres hex); recibidos: " + bytes.length);
+		}
+		return Binario.invertirBytes(bytes);
+	}
+
+	/**
+	 * Ejecuta doble SHA-256 reutilizando la instancia MessageDigest proporcionada.
+	 * Nota: devuelve el hash en orden interno (little-endian respecto a como se muestra en exploradores).
+	 */
+	public byte[] dobleSha256(byte[] datos, MessageDigest sha256) {
+		sha256.reset();
+		byte[] primero = sha256.digest(datos);
+		return sha256.digest(primero);
+	}
+
+	/**
+	 * Genera el hash de cabecera en formato de explorador (big-endian, 64 caracteres hex).
+	 */
 	public String generarHashDeBloqueBitcoin(String versionDeProtocoloBitcoinHexadecimal,
 			String hashDeBloqueAnteriorHexadecimal, String merkleRootHexadecimal, String marcaDeTiempoHexadecimal,
 			String bitsHexadecimal, String nonceHexadecimal) {
+		long version = binario.hexadecimalDecimalOchoDigitos4Bytes(versionDeProtocoloBitcoinHexadecimal);
+		long tiempo = binario.hexadecimalDecimalOchoDigitos4Bytes(marcaDeTiempoHexadecimal);
+		long bits = binario.hexadecimalDecimalOchoDigitos4Bytes(bitsHexadecimal);
+		long nonce = binario.hexadecimalDecimalOchoDigitos4Bytes(nonceHexadecimal);
 
-		MessageDigest sha256 = null;
+		byte[] cabecera = construirCabecera(version, hashDeBloqueAnteriorHexadecimal, merkleRootHexadecimal, tiempo,
+				bits, nonce);
+		byte[] hashLE = dobleSha256(cabecera, crearSha256());
+		return Binario.bytesToHex(Binario.invertirBytes(hashLE));
+	}
 
-		byte[] versionDeProtocoloBitcoin = binario.bytesInvertidosLittleEndian(binario.decimalHexadecimal4Bytes(
-				"" + binario.hexadecimalDecimalOchoDigitos4Bytes(versionDeProtocoloBitcoinHexadecimal)));
+	/**
+	 * Verifica si un hash (en formato explorador big-endian) cumple la dificultad indicada por nBits.
+	 */
+	public boolean cumpleDificultad(String hashBigEndianHex, String bitsHexadecimal) {
+		byte[] hashBE = Binario.hexToBytes(hashBigEndianHex);
+		if (hashBE.length != 32) {
+			throw new IllegalArgumentException("El hash debe tener 32 bytes (64 caracteres hex).");
+		}
+		byte[] targetBE = Binario.compactBitsATargetBytes(binario.hexadecimalDecimalOchoDigitos4Bytes(bitsHexadecimal));
+		return Binario.esHashBigEndianMenorQueTarget(hashBE, targetBE);
+	}
 
-		byte[] hashDeBloqueAnterior = binario.bytesInvertidosLittleEndian(hashDeBloqueAnteriorHexadecimal);
+	/**
+	 * Resultado de una busqueda de nonce.
+	 */
+	public static final class ResultadoMinado {
+		public final boolean encontrado;
+		public final long nonce;
+		public final String hashHex;
+		public final long intentos;
+		public final long duracionNanos;
 
-		byte[] merkleRoot = binario.bytesInvertidosLittleEndian(merkleRootHexadecimal);
+		public ResultadoMinado(boolean encontrado, long nonce, String hashHex, long intentos, long duracionNanos) {
+			this.encontrado = encontrado;
+			this.nonce = nonce;
+			this.hashHex = hashHex;
+			this.intentos = intentos;
+			this.duracionNanos = duracionNanos;
+		}
+	}
 
-		byte[] marcaDeTiempo = binario.bytesInvertidosLittleEndian(binario
-				.decimalHexadecimal4Bytes("" + binario.hexadecimalDecimalOchoDigitos4Bytes(marcaDeTiempoHexadecimal)));
+	/**
+	 * Busca un nonce valido en el rango [nonceInicio, nonceFin] reutilizando el buffer de 80 bytes
+	 * y MessageDigest, comparando directamente bytes contra el target.
+	 */
+	public ResultadoMinado buscarNonce(long version, String hashBloqueAnteriorHex, String merkleRootHex,
+			long marcaDeTiempoSegundos, long bits, long nonceInicio, long nonceFin, AtomicBoolean cancelar) {
+		long inicio = Math.max(0L, nonceInicio);
+		long fin = Math.min(MAX_NONCE, nonceFin);
 
-		byte[] bits = binario.bytesInvertidosLittleEndian(
-				binario.decimalHexadecimal4Bytes("" + binario.hexadecimalDecimalOchoDigitos4Bytes(bitsHexadecimal)));
+		byte[] cabecera = construirCabecera(version, hashBloqueAnteriorHex, merkleRootHex, marcaDeTiempoSegundos, bits,
+				inicio);
+		ByteBuffer buffer = ByteBuffer.wrap(cabecera).order(ByteOrder.LITTLE_ENDIAN);
+		byte[] targetBE = Binario.compactBitsATargetBytes(bits);
+		MessageDigest sha256 = crearSha256();
 
-		byte[] nonce = binario.bytesInvertidosLittleEndian(
-				binario.decimalHexadecimal4Bytes("" + binario.hexadecimalDecimalOchoDigitos4Bytes(nonceHexadecimal)));
+		long t0 = System.nanoTime();
+		long intentos = 0;
 
-		byte[] cabeceraDeBloqueBitcoin = new byte[versionDeProtocoloBitcoin.length + hashDeBloqueAnterior.length
-				+ merkleRoot.length + marcaDeTiempo.length + bits.length + nonce.length];
-
-		int indice1 = 0;
-
-		for (int i = 0; i < versionDeProtocoloBitcoin.length; i++) {
-
-			cabeceraDeBloqueBitcoin[indice1] = versionDeProtocoloBitcoin[i];
-
-			indice1++;
-
+		for (long nonce = inicio; nonce <= fin; nonce++) {
+			if (cancelar != null && cancelar.get()) {
+				return new ResultadoMinado(false, nonce, "", intentos, System.nanoTime() - t0);
+			}
+			buffer.putInt(76, (int) (nonce & 0xFFFFFFFFL));
+			byte[] hashLE = dobleSha256(cabecera, sha256);
+			intentos++;
+			if (Binario.esHashMenorQueTarget(hashLE, targetBE)) {
+				String hashHex = Binario.bytesToHex(Binario.invertirBytes(hashLE));
+				return new ResultadoMinado(true, nonce, hashHex, intentos, System.nanoTime() - t0);
+			}
 		}
 
-		for (int i = 0; i < hashDeBloqueAnterior.length; i++) {
-
-			cabeceraDeBloqueBitcoin[indice1] = hashDeBloqueAnterior[i];
-
-			indice1++;
-		}
-
-		for (int i = 0; i < merkleRoot.length; i++) {
-
-			cabeceraDeBloqueBitcoin[indice1] = merkleRoot[i];
-
-			indice1++;
-		}
-
-		for (int i = 0; i < marcaDeTiempo.length; i++) {
-
-			cabeceraDeBloqueBitcoin[indice1] = marcaDeTiempo[i];
-
-			indice1++;
-		}
-
-		for (int i = 0; i < bits.length; i++) {
-
-			cabeceraDeBloqueBitcoin[indice1] = bits[i];
-
-			indice1++;
-		}
-
-		for (int i = 0; i < nonce.length; i++) {
-
-			cabeceraDeBloqueBitcoin[indice1] = nonce[i];
-
-			indice1++;
-
-		}
-
-		try {
-			sha256 = MessageDigest.getInstance("SHA-256");
-
-		} catch (NoSuchAlgorithmException e) {
-
-			return "No existe";
-		}
-
-		byte[] cifradoSha256EnBytes = sha256.digest(sha256.digest(cabeceraDeBloqueBitcoin));
-
-		StringBuilder cifradoSha256InvertidoLittleEndian = new StringBuilder();
-
-		for (byte bytes : cifradoSha256EnBytes) {
-
-			cifradoSha256InvertidoLittleEndian.append(String.format("%02x", bytes));
-
-		}
-
-		StringBuilder[] paresDeBytesInvertidos = new StringBuilder[cifradoSha256InvertidoLittleEndian.toString()
-				.length() / 2];
-
-		for (int i = 0; i < paresDeBytesInvertidos.length; i++) {
-
-			paresDeBytesInvertidos[i] = new StringBuilder();
-
-		}
-
-		int indice2 = 0;
-
-		for (int i = 0; i < paresDeBytesInvertidos.length; i++) {
-
-			paresDeBytesInvertidos[i].append(cifradoSha256InvertidoLittleEndian.toString().charAt(indice2));
-
-			indice2++;
-
-			paresDeBytesInvertidos[i].append(cifradoSha256InvertidoLittleEndian.toString().charAt(indice2));
-
-			indice2++;
-
-		}
-
-		StringBuilder cifradoSha256BigEndian = new StringBuilder();
-
-		for (int i = paresDeBytesInvertidos.length - 1; i >= 0; i--) {
-
-			cifradoSha256BigEndian.append(paresDeBytesInvertidos[i].toString());
-
-		}
-
-		return cifradoSha256BigEndian.toString();
-
+		return new ResultadoMinado(false, fin, "", intentos, System.nanoTime() - t0);
 	}
 
 	public Binario getBinario() {
-
 		return binario;
 	}
 

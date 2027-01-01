@@ -2,830 +2,172 @@ package com.diamon.utilidad;
 
 import java.math.BigInteger;
 
+/**
+ * Utilidades de conversion hexadecimal, orden de bytes (big-endian / little-endian)
+ * y calculo del objetivo de dificultad (target) a partir del campo compacto nBits.
+ */
 public class Binario {
 
-	public Binario() {
+	private static final char[] HEX_DIGITS = "0123456789abcdef".toCharArray();
 
+	public Binario() {
+	}
+
+	public static String limpiarHex(String hex) {
+		if (hex == null) {
+			throw new IllegalArgumentException("El valor hexadecimal no puede ser nulo.");
+		}
+		String limpio = hex.trim().replaceAll("\\s+", "");
+		if (limpio.startsWith("0x") || limpio.startsWith("0X")) {
+			limpio = limpio.substring(2);
+		}
+		return limpio.toLowerCase();
+	}
+
+	public static byte[] hexToBytes(String hex) {
+		String limpio = limpiarHex(hex);
+		if (limpio.isEmpty() || (limpio.length() % 2 != 0)) {
+			throw new IllegalArgumentException("Longitud hexadecimal invalida: " + limpio.length());
+		}
+		byte[] bytes = new byte[limpio.length() / 2];
+		for (int i = 0; i < bytes.length; i++) {
+			int hi = Character.digit(limpio.charAt(i * 2), 16);
+			int lo = Character.digit(limpio.charAt(i * 2 + 1), 16);
+			if (hi == -1 || lo == -1) {
+				throw new IllegalArgumentException("Caracter hexadecimal invalido en: " + limpio);
+			}
+			bytes[i] = (byte) ((hi << 4) | lo);
+		}
+		return bytes;
+	}
+
+	public static String bytesToHex(byte[] bytes) {
+		char[] out = new char[bytes.length * 2];
+		for (int i = 0; i < bytes.length; i++) {
+			int v = bytes[i] & 0xFF;
+			out[i * 2] = HEX_DIGITS[v >>> 4];
+			out[i * 2 + 1] = HEX_DIGITS[v & 0x0F];
+		}
+		return new String(out);
+	}
+
+	public static byte[] invertirBytes(byte[] datos) {
+		byte[] invertido = new byte[datos.length];
+		for (int i = 0; i < datos.length; i++) {
+			invertido[i] = datos[datos.length - 1 - i];
+		}
+		return invertido;
 	}
 
 	public byte[] bytesNoInvertidosBigEndian(String numeroHexadecimal) {
-
-		byte[] paresDeMedioByte = new byte[numeroHexadecimal.length() / 2];
-
-		if (!(numeroHexadecimal == null)) {
-
-			StringBuilder[] paresDeByte = new StringBuilder[paresDeMedioByte.length];
-
-			for (int i = 0; i < paresDeByte.length; i++) {
-
-				paresDeByte[i] = new StringBuilder();
-
-			}
-
-			int j = 0;
-
-			for (int i = 0; i < paresDeByte.length; i++) {
-
-				paresDeByte[i].append(numeroHexadecimal.charAt(j));
-
-				j++;
-
-				paresDeByte[i].append(numeroHexadecimal.charAt(j));
-
-				j++;
-
-			}
-
-			for (int i = 0; i < paresDeByte.length; i++) {
-
-				paresDeMedioByte[i] = (byte) hexadecimalDecimalCorto(paresDeByte[i].toString());
-
-			}
-
-		}
-
-		return paresDeMedioByte;
-
+		return hexToBytes(numeroHexadecimal);
 	}
 
 	public byte[] bytesInvertidosLittleEndian(String numeroHexadecimal) {
-
-		byte[] paresDeMedioByteInvertidos = new byte[numeroHexadecimal.length() / 2];
-
-		byte[] paresDeMedioByte = new byte[paresDeMedioByteInvertidos.length];
-
-		if (!(numeroHexadecimal == null)) {
-
-			StringBuilder[] paresDeByte = new StringBuilder[paresDeMedioByteInvertidos.length];
-
-			for (int i = 0; i < paresDeByte.length; i++) {
-
-				paresDeByte[i] = new StringBuilder();
-
-			}
-
-			int j = 0;
-
-			for (int i = 0; i < paresDeByte.length; i++) {
-
-				paresDeByte[i].append(numeroHexadecimal.charAt(j));
-
-				j++;
-
-				paresDeByte[i].append(numeroHexadecimal.charAt(j));
-
-				j++;
-
-			}
-
-			for (int i = 0; i < paresDeByte.length; i++) {
-
-				paresDeMedioByte[i] = (byte) hexadecimalDecimalCorto(paresDeByte[i].toString());
-
-			}
-
-			int indice = 0;
-
-			for (int i = paresDeMedioByte.length - 1; i >= 0; i--) {
-
-				paresDeMedioByteInvertidos[indice] = paresDeMedioByte[i];
-
-				indice++;
-
-			}
-		}
-		return paresDeMedioByteInvertidos;
-
-	}
-
-	private int hexadecimalDecimalCorto(String numeroHexadecimal) {
-
-		int[] numeros = new int[numeroHexadecimal.length()];
-
-		int numeroDecimal = 0;
-
-		for (int i = 0; i < numeros.length; i++) {
-
-			if (numeroHexadecimal.charAt(i) == '0') {
-
-				numeros[i] = 0;
-
-			}
-			if (numeroHexadecimal.charAt(i) == '1') {
-
-				numeros[i] = 1;
-
-			}
-			if (numeroHexadecimal.charAt(i) == '2') {
-
-				numeros[i] = 2;
-
-			}
-			if (numeroHexadecimal.charAt(i) == '3') {
-
-				numeros[i] = 3;
-
-			}
-			if (numeroHexadecimal.charAt(i) == '4') {
-
-				numeros[i] = 4;
-
-			}
-			if (numeroHexadecimal.charAt(i) == '5') {
-
-				numeros[i] = 5;
-
-			}
-			if (numeroHexadecimal.charAt(i) == '6') {
-
-				numeros[i] = 6;
-
-			}
-			if (numeroHexadecimal.charAt(i) == '7') {
-
-				numeros[i] = 7;
-
-			}
-			if (numeroHexadecimal.charAt(i) == '8') {
-
-				numeros[i] = 8;
-
-			}
-			if (numeroHexadecimal.charAt(i) == '9') {
-
-				numeros[i] = 9;
-
-			}
-			if (numeroHexadecimal.charAt(i) == 'a') {
-
-				numeros[i] = 10;
-
-			}
-			if (numeroHexadecimal.charAt(i) == 'b') {
-
-				numeros[i] = 11;
-
-			}
-			if (numeroHexadecimal.charAt(i) == 'c') {
-
-				numeros[i] = 12;
-
-			}
-			if (numeroHexadecimal.charAt(i) == 'd') {
-
-				numeros[i] = 13;
-
-			}
-			if (numeroHexadecimal.charAt(i) == 'e') {
-
-				numeros[i] = 14;
-
-			}
-			if (numeroHexadecimal.charAt(i) == 'f') {
-
-				numeros[i] = 15;
-
-			}
-
-			if (numeroHexadecimal.charAt(i) == 'A') {
-
-				numeros[i] = 10;
-
-			}
-			if (numeroHexadecimal.charAt(i) == 'B') {
-
-				numeros[i] = 11;
-
-			}
-			if (numeroHexadecimal.charAt(i) == 'C') {
-
-				numeros[i] = 12;
-
-			}
-			if (numeroHexadecimal.charAt(i) == 'D') {
-
-				numeros[i] = 13;
-
-			}
-			if (numeroHexadecimal.charAt(i) == 'E') {
-
-				numeros[i] = 14;
-
-			}
-			if (numeroHexadecimal.charAt(i) == 'F') {
-
-				numeros[i] = 15;
-
-			}
-
-			numeroDecimal = numeros[1] + numeros[0] * (16);
-		}
-
-		return numeroDecimal;
-
+		return invertirBytes(hexToBytes(numeroHexadecimal));
 	}
 
 	public long hexadecimalDecimalOchoDigitos4Bytes(String numeroHexadecimal) {
-
-		int[] numero = new int[numeroHexadecimal.length()];
-
-		for (int i = 0; i < numeroHexadecimal.length(); i++) {
-
-			if (numeroHexadecimal.charAt(i) == '0') {
-
-				numero[i] = 0;
-
-			}
-			if (numeroHexadecimal.charAt(i) == '1') {
-
-				numero[i] = 1;
-
-			}
-			if (numeroHexadecimal.charAt(i) == '2') {
-
-				numero[i] = 2;
-
-			}
-			if (numeroHexadecimal.charAt(i) == '3') {
-
-				numero[i] = 3;
-
-			}
-			if (numeroHexadecimal.charAt(i) == '4') {
-
-				numero[i] = 4;
-
-			}
-			if (numeroHexadecimal.charAt(i) == '5') {
-
-				numero[i] = 5;
-
-			}
-			if (numeroHexadecimal.charAt(i) == '6') {
-
-				numero[i] = 6;
-
-			}
-			if (numeroHexadecimal.charAt(i) == '7') {
-
-				numero[i] = 7;
-
-			}
-			if (numeroHexadecimal.charAt(i) == '8') {
-
-				numero[i] = 8;
-
-			}
-			if (numeroHexadecimal.charAt(i) == '9') {
-				numero[i] = 9;
-
-			}
-			if (numeroHexadecimal.charAt(i) == 'a') {
-				numero[i] = 10;
-
-			}
-			if (numeroHexadecimal.charAt(i) == 'b') {
-
-				numero[i] = 11;
-
-			}
-			if (numeroHexadecimal.charAt(i) == 'c') {
-
-				numero[i] = 12;
-
-			}
-			if (numeroHexadecimal.charAt(i) == 'd') {
-
-				numero[i] = 13;
-
-			}
-			if (numeroHexadecimal.charAt(i) == 'e') {
-
-				numero[i] = 14;
-
-			}
-			if (numeroHexadecimal.charAt(i) == 'f') {
-
-				numero[i] = 15;
-
-			}
-
-			if (numeroHexadecimal.charAt(i) == 'A') {
-
-				numero[i] = 10;
-
-			}
-			if (numeroHexadecimal.charAt(i) == 'B') {
-
-				numero[i] = 11;
-
-			}
-			if (numeroHexadecimal.charAt(i) == 'C') {
-
-				numero[i] = 12;
-
-			}
-			if (numeroHexadecimal.charAt(i) == 'D') {
-
-				numero[i] = 13;
-
-			}
-			if (numeroHexadecimal.charAt(i) == 'E') {
-
-				numero[i] = 14;
-
-			}
-			if (numeroHexadecimal.charAt(i) == 'F') {
-
-				numero[i] = 15;
-
-			}
-
+		String limpio = limpiarHex(numeroHexadecimal);
+		if (limpio.isEmpty() || limpio.length() > 8) {
+			throw new IllegalArgumentException("Se esperaba un valor hex de 1 a 8 digitos (4 bytes): " + numeroHexadecimal);
 		}
-
-		long numeroDecimalTemporal = 0;
-
-		long numeroDecimal = 0;
-
-		for (int i = 0; i < numero.length; i++) {
-
-			if (i <= numero.length - 3) {
-
-				numeroDecimalTemporal = (long) (numero[i] * Math.pow(16, ((numero.length - 1) - i)));
-
-				numeroDecimal += numeroDecimalTemporal;
-			}
-
-			if (i == numero.length - 1) {
-
-				numeroDecimalTemporal = numero[numero.length - 1];
-
-				numeroDecimal += numeroDecimalTemporal;
-
-			}
-
-			if (i == numero.length - 2) {
-
-				numeroDecimalTemporal = (long) (numero[numero.length - 2] * (16));
-
-				numeroDecimal += numeroDecimalTemporal;
-
-			}
-
-		}
-
-		return numeroDecimal;
-
-	}
-
-	public String hexadecimal4BytesAHexadecimal32Bytes(String numeroHexadecimal) {
-
-		String numeroHexadecimalTemporal = numeroHexadecimal;
-
-		String numeroHexadecimal32Bytes = "";
-
-		StringBuilder ceros = new StringBuilder();
-
-		for (int i = 0; i < 64; i++) {
-
-			if (numeroHexadecimalTemporal.length() == i + 1) {
-
-				for (int j = 0; j < 64 - (i + 1); j++) {
-
-					ceros.append("0");
-
-				}
-
-				numeroHexadecimal32Bytes = ceros + numeroHexadecimalTemporal;
-
-			}
-
-		}
-
-		return numeroHexadecimal32Bytes;
-
+		return Long.parseUnsignedLong(limpio, 16);
 	}
 
 	public String decimalHexadecimal4Bytes(String numeroDecimalTexto) {
-
-		String numeroDecimalTemporal = null;
-
-		long numeroDecimalNuevo = 0;
-
-		try {
-
-			numeroDecimalNuevo = Long.parseLong(numeroDecimalTexto);
-
-		} catch (Exception e) {
-
-			numeroDecimalTemporal = "00000000";
-
+		long valor = Long.parseUnsignedLong(numeroDecimalTexto.trim());
+		if (valor < 0 || valor > 0xFFFFFFFFL) {
+			throw new IllegalArgumentException("Valor uint32 fuera de rango (0..4294967295): " + valor);
 		}
+		return String.format("%08x", valor);
+	}
 
-		StringBuilder ceros = new StringBuilder();
+	public static String uint32AHex(long valor) {
+		return String.format("%08x", valor & 0xFFFFFFFFL);
+	}
 
-		try {
-
-			numeroDecimalTemporal = Long.toHexString(numeroDecimalNuevo);
-
-		} catch (Exception e) {
-
-			numeroDecimalTemporal = "00000000";
-
+	public String hexadecimal4BytesAHexadecimal32Bytes(String numeroHexadecimal) {
+		String limpio = limpiarHex(numeroHexadecimal);
+		if (limpio.length() > 64) {
+			throw new IllegalArgumentException("El valor excede 32 bytes (64 caracteres hex): " + limpio);
 		}
-
-		String numeroHexadecimal4Bytes = "";
-
-		for (int i = 0; i < 8; i++) {
-
-			if (numeroDecimalTemporal.length() == i + 1) {
-
-				for (int j = 0; j < 8 - (i + 1); j++) {
-
-					ceros.append("0");
-
-				}
-
-				numeroHexadecimal4Bytes = ceros.toString() + numeroDecimalTemporal;
-
-			}
-
-		}
-
-		return numeroHexadecimal4Bytes;
-
+		return String.format("%64s", limpio).replace(' ', '0');
 	}
 
 	public String hexadecimalDecimalGigante(String textoHexadecimal) {
-
-		StringBuilder[] numeroDecimal = new StringBuilder[textoHexadecimal.length()];
-
-		for (int i = 0; i < textoHexadecimal.length(); i++) {
-
-			numeroDecimal[i] = new StringBuilder();
-
+		String limpio = limpiarHex(textoHexadecimal);
+		if (limpio.isEmpty()) {
+			return "0";
 		}
-
-		for (int i = 0; i < textoHexadecimal.length(); i++) {
-
-			if (textoHexadecimal.charAt(i) == '0') {
-
-				numeroDecimal[i].append(textoHexadecimal.charAt(i));
-
-			}
-			if (textoHexadecimal.charAt(i) == '1') {
-
-				numeroDecimal[i].append(textoHexadecimal.charAt(i));
-
-			}
-			if (textoHexadecimal.charAt(i) == '2') {
-
-				numeroDecimal[i].append(textoHexadecimal.charAt(i));
-
-			}
-			if (textoHexadecimal.charAt(i) == '3') {
-
-				numeroDecimal[i].append(textoHexadecimal.charAt(i));
-
-			}
-			if (textoHexadecimal.charAt(i) == '4') {
-
-				numeroDecimal[i].append(textoHexadecimal.charAt(i));
-
-			}
-			if (textoHexadecimal.charAt(i) == '5') {
-
-				numeroDecimal[i].append(textoHexadecimal.charAt(i));
-
-			}
-			if (textoHexadecimal.charAt(i) == '6') {
-
-				numeroDecimal[i].append(textoHexadecimal.charAt(i));
-
-			}
-			if (textoHexadecimal.charAt(i) == '7') {
-
-				numeroDecimal[i].append(textoHexadecimal.charAt(i));
-
-			}
-			if (textoHexadecimal.charAt(i) == '8') {
-
-				numeroDecimal[i].append(textoHexadecimal.charAt(i));
-
-			}
-			if (textoHexadecimal.charAt(i) == '9') {
-
-				numeroDecimal[i].append(textoHexadecimal.charAt(i));
-
-			}
-			if (textoHexadecimal.charAt(i) == 'a') {
-
-				numeroDecimal[i].append("10");
-			}
-			if (textoHexadecimal.charAt(i) == 'b') {
-
-				numeroDecimal[i].append("11");
-
-			}
-			if (textoHexadecimal.charAt(i) == 'c') {
-
-				numeroDecimal[i].append("12");
-
-			}
-			if (textoHexadecimal.charAt(i) == 'd') {
-
-				numeroDecimal[i].append("13");
-
-			}
-			if (textoHexadecimal.charAt(i) == 'e') {
-
-				numeroDecimal[i].append("14");
-
-			}
-			if (textoHexadecimal.charAt(i) == 'f') {
-
-				numeroDecimal[i].append("15");
-
-			}
-
-			if (textoHexadecimal.charAt(i) == 'A') {
-
-				numeroDecimal[i].append("10");
-			}
-			if (textoHexadecimal.charAt(i) == 'B') {
-
-				numeroDecimal[i].append("11");
-
-			}
-			if (textoHexadecimal.charAt(i) == 'C') {
-
-				numeroDecimal[i].append("12");
-
-			}
-			if (textoHexadecimal.charAt(i) == 'D') {
-
-				numeroDecimal[i].append("13");
-
-			}
-			if (textoHexadecimal.charAt(i) == 'E') {
-
-				numeroDecimal[i].append("14");
-
-			}
-			if (textoHexadecimal.charAt(i) == 'F') {
-
-				numeroDecimal[i].append("15");
-
-			}
-
-		}
-
-		BigInteger[] numeros = new BigInteger[numeroDecimal.length];
-
-		BigInteger[] partes = new BigInteger[numeroDecimal.length];
-
-		BigInteger[] suma = new BigInteger[numeroDecimal.length - 1];
-
-		BigInteger base = new BigInteger("16");
-
-		for (int i = 0; i < numeros.length; i++) {
-
-			numeros[i] = new BigInteger(numeroDecimal[i].toString());
-
-		}
-
-		int indice = numeros.length - 1;
-
-		for (int i = 0; i < numeros.length; i++) {
-
-			partes[i] = numeros[indice].multiply(base.pow(i));
-
-			indice--;
-
-		}
-
-		suma[0] = partes[0].add(partes[1]);
-
-		for (int i = 1; i < numeros.length - 1; i++) {
-
-			suma[i] = suma[i - 1].add(partes[i + 1]);
-
-		}
-
-		BigInteger numeroDe = suma[suma.length - 1];
-
-		return numeroDe.toString();
-
+		return new BigInteger(limpio, 16).toString();
 	}
 
 	public String decimalGiganteHexadecimal(String numeroDecimal) {
+		return new BigInteger(numeroDecimal.trim()).toString(16);
+	}
 
-		BigInteger numero = new BigInteger(numeroDecimal);
+	/**
+	 * Expande el formato compacto nBits (32 bits) a un target big-endian de 32 bytes.
+	 */
+	public static byte[] compactBitsATargetBytes(long bitsUnsigned) {
+		int exponente = (int) ((bitsUnsigned >>> 24) & 0xFF);
+		long mantisa = bitsUnsigned & 0x00FFFFFFL;
 
-		BigInteger base = new BigInteger("16");
-
-		int potencia = 0;
-
-		for (int i = 0; i < 100000; i++) {
-
-			if (base.pow(i).bitLength() >= numero.bitLength()) {
-
-				potencia = i - 1;
-
-				break;
-
-			}
-
+		if ((mantisa & 0x00800000L) != 0) {
+			throw new IllegalArgumentException("El formato compacto nBits tiene bit de signo negativo.");
 		}
 
-		BigInteger[] division = new BigInteger[potencia];
-
-		BigInteger[] resto = new BigInteger[potencia];
-
-		division[0] = numero.divide(base.pow(potencia));
-
-		resto[0] = numero.mod(base.pow(potencia));
-
-		for (int i = 1; i < potencia; i++) {
-
-			division[i] = resto[i - 1].divide(base.pow(potencia - i));
-
-			resto[i] = resto[i - 1].mod(base.pow(potencia - i));
-
+		BigInteger target;
+		if (exponente <= 3) {
+			target = BigInteger.valueOf(mantisa >>> (8 * (3 - exponente)));
+		} else {
+			target = BigInteger.valueOf(mantisa).shiftLeft(8 * (exponente - 3));
 		}
 
-		String[] num = new String[potencia + 1];
-
-		for (int i = 0; i < potencia; i++) {
-
-			num[i] = division[i].toString();
-
-			if (i == potencia - 1) {
-
-				num[i + 1] = resto[i].toString();
-
-			}
-
+		byte[] targetBytes = new byte[32];
+		byte[] crudo = target.toByteArray();
+		int inicioCrudo = (crudo.length > 0 && crudo[0] == 0) ? 1 : 0;
+		int len = crudo.length - inicioCrudo;
+		if (len > 32) {
+			throw new IllegalArgumentException("El target excede 256 bits.");
 		}
-
-		StringBuilder numeroHexadecimal = new StringBuilder();
-
-		for (int i = 0; i < num.length; i++) {
-
-			for (int j = 0; j < 16; j++) {
-
-				if (num[i].equals("" + j)) {
-
-					if (j == 10) {
-
-						numeroHexadecimal.append("A");
-
-					} else if (j == 11) {
-
-						numeroHexadecimal.append("B");
-
-					} else if (j == 12) {
-
-						numeroHexadecimal.append("C");
-
-					} else if (j == 13) {
-
-						numeroHexadecimal.append("D");
-
-					} else if (j == 14) {
-
-						numeroHexadecimal.append("E");
-
-					} else if (j == 15) {
-
-						numeroHexadecimal.append("F");
-
-					} else {
-
-						numeroHexadecimal.append("" + j);
-
-					}
-
-				}
-
-			}
-
-		}
-
-		return numeroHexadecimal.toString();
-
+		System.arraycopy(crudo, inicioCrudo, targetBytes, 32 - len, len);
+		return targetBytes;
 	}
 
 	public String obtenerObjetivoDeDificultad(String bitsHexadecimal) {
+		long bits = hexadecimalDecimalOchoDigitos4Bytes(bitsHexadecimal);
+		return bytesToHex(compactBitsATargetBytes(bits));
+	}
 
-		long exponente = hexadecimalDecimalOchoDigitos4Bytes(bitsHexadecimal) >> 24;
-
-		long numoroObtenido = hexadecimalDecimalOchoDigitos4Bytes(bitsHexadecimal) & 0xffffff;
-
-		BigInteger numeroGrande = new BigInteger("1");
-
-		int desplazar = (int) (8 * (exponente - 3));
-
-		BigInteger numeroGrande2 = new BigInteger(String.valueOf(numoroObtenido));
-
-		BigInteger numeroGrande3 = numeroGrande.shiftLeft(desplazar);
-
-		BigInteger numero = numeroGrande2.multiply(numeroGrande3);
-
-		BigInteger base = new BigInteger("16");
-
-		int potencia = 0;
-
-		for (int i = 0; i < 100000; i++) {
-
-			if (base.pow(i).compareTo(numero) >= 1) {
-
-				potencia = i - 1;
-
-				break;
-
+	/**
+	 * Compara un hash SHA-256 en orden interno (little-endian) contra el target (big-endian)
+	 * sin asignar objetos BigInteger ni String.
+	 */
+	public static boolean esHashMenorQueTarget(byte[] hashLittleEndian, byte[] targetBigEndian) {
+		for (int i = 0; i < 32; i++) {
+			int h = hashLittleEndian[31 - i] & 0xFF;
+			int t = targetBigEndian[i] & 0xFF;
+			if (h != t) {
+				return h < t;
 			}
-
 		}
+		return false;
+	}
 
-		BigInteger[] division = new BigInteger[potencia];
-
-		BigInteger[] resto = new BigInteger[potencia];
-
-		division[0] = numero.divide(base.pow(potencia));
-
-		resto[0] = numero.mod(base.pow(potencia));
-
-		for (int i = 1; i < potencia; i++) {
-
-			division[i] = resto[i - 1].divide(base.pow(potencia - i));
-
-			resto[i] = resto[i - 1].mod(base.pow(potencia - i));
-
-		}
-
-		String[] numeroDecimal = new String[potencia + 1];
-
-		for (int i = 0; i < potencia; i++) {
-
-			numeroDecimal[i] = division[i].toString();
-
-			if (i == potencia - 1) {
-
-				numeroDecimal[i + 1] = resto[i].toString();
-
+	/**
+	 * Compara un hash en formato explorador (big-endian) contra el target (big-endian).
+	 */
+	public static boolean esHashBigEndianMenorQueTarget(byte[] hashBigEndian, byte[] targetBigEndian) {
+		for (int i = 0; i < 32; i++) {
+			int h = hashBigEndian[i] & 0xFF;
+			int t = targetBigEndian[i] & 0xFF;
+			if (h != t) {
+				return h < t;
 			}
-
 		}
-
-		StringBuilder numeroHexadecimal = new StringBuilder();
-
-		for (int i = 0; i < numeroDecimal.length; i++) {
-
-			for (int j = 0; j < 16; j++) {
-
-				if (numeroDecimal[i].equals("" + j)) {
-
-					if (j == 10) {
-
-						numeroHexadecimal.append("A");
-
-					} else if (j == 11) {
-
-						numeroHexadecimal.append("B");
-
-					} else if (j == 12) {
-
-						numeroHexadecimal.append("C");
-
-					} else if (j == 13) {
-
-						numeroHexadecimal.append("D");
-
-					} else if (j == 14) {
-
-						numeroHexadecimal.append("E");
-
-					} else if (j == 15) {
-
-						numeroHexadecimal.append("F");
-
-					} else {
-
-						numeroHexadecimal.append("" + j);
-
-					}
-
-				}
-
-			}
-
-		}
-
-		String objetivo = hexadecimal4BytesAHexadecimal32Bytes(numeroHexadecimal.toString());
-
-		return objetivo;
-
+		return false;
 	}
 
 }
