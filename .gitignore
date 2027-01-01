@@ -1,17 +1,30 @@
-# Compiled class file
+# Archivos compilados y salida de build
 *.class
+bin/
+out/
+build/
+target/
 
-# Log file
+# Archivos de log y volcados JVM
 *.log
+hs_err_pid*
+replay_pid*
 
-# BlueJ files
+# Configuracion de IDEs (Eclipse, IntelliJ, VS Code, BlueJ, NetBeans)
+.settings/
+.classpath
+.project
+.metadata/
+.idea/
+*.iml
+.vscode/
 *.ctxt
-
-# Mobile Tools for Java (J2ME)
 .mtj.tmp/
+nbproject/
 
-# Package Files #
+# Empaquetados (se mantiene el ejecutable principal)
 *.jar
+!Verificador Bitcoin.jar
 *.war
 *.nar
 *.ear
@@ -19,5 +32,9 @@
 *.tar.gz
 *.rar
 
-# virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
-hs_err_pid*
+# Material de estudio local y multimedia pesada
+Bitcoin a mano/
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
