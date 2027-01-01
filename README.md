@@ -72,21 +72,51 @@ Todos estos bloques reales de la red principal de Bitcoin están incluidos en la
 
 ---
 
+## ⚡ Benchmarks y Minado Real desde `nonce = 0` (Java 26 vs C++ Clang 23)
+
+Además de la aplicación gráfica, el repositorio incluye un **minador híbrido sin UI** (en **Java 26** y en **C++20 con Clang 23 `-O3 -mavx2`**) que utiliza simultáneamente todos los núcleos/hilos del CPU + la GPU integrada vía **OpenCL 3.0** con optimizaciones reales (**SHA-256 Midstate**, precálculo de rondas `0..2`, ventana deslizante de 16 registros y corte temprano en ronda 60).
+
+Resultados reales medidos en un **`Intel Core i7-8700` (12 hilos al 75 % = `2.39 GHz`) + `Intel UHD Graphics 630` (24 CUs)**:
+
+| Bloque Real (minado desde `nonce = 0`) | Nonce Histórico | Java 26 Híbrido (`41.5 MH/s`) | C++20 Clang AVX2+iGPU (`87.2 MH/s`) | Aceleración |
+| :--- | :---: | :---: | :---: | :---: |
+| 🌟 **#0 — Génesis** (`2009-01-03`) | `2,083,236,893` | `54.24 s` | **`24.16 s`** | **`2.25×`** |
+| 📘 **#286,819 — Blog Righto** (`2014-02-20`) | `856,192,328` | `22.12 s` | **`10.08 s`** | **`2.19×`** |
+| ⚡ **#982,613 — Actual** (`2027-01-01`) | `505,564,663` | `14.08 s` | **`6.03 s`** | **`2.33×`** |
+
+📊 Consulta el análisis completo, comparativa CPU Escalar vs AVX2 vs iGPU y contexto histórico de 2009–2010 en **[BENCHMARKS.md](BENCHMARKS.md)**.
+
+---
+
 ## 🚀 Cómo Ejecutar y Compilar
 
 ### Requisitos
-- **Java JDK 17 o superior** (compilado y probado con **JDK 26**, sin dependencias externas).
+- **Java JDK 22+** (probado en **JDK 26**, sin dependencias externas; usa `java.lang.foreign` para OpenCL).
+- *(Opcional para pruebas C++)* **LLVM / Clang** (`C:\Program Files\LLVM\bin`, sin requerir Visual Studio ni Windows SDK).
 
 ### Ejecutar el `.jar` incluido
-```bash
+```powershell
 # Abrir la aplicación gráfica (Windows 11 UI)
 java -jar "Verificador Bitcoin.jar"
 
-# Ejecutar la suite de validación por consola (6 bloques reales + salto horario Venezuela)
+# Ejecutar la validación por consola de los 6 bloques reales y fechas UTC/Caracas
 java -jar "Verificador Bitcoin.jar" --validar
+
+# Ejecutar el benchmark híbrido (CPU + iGPU OpenCL 3.0) o minar desde nonce = 0
+java --enable-native-access=ALL-UNNAMED -jar "Verificador Bitcoin.jar" --bench
+java --enable-native-access=ALL-UNNAMED -jar "Verificador Bitcoin.jar" --mine-actual
+java --enable-native-access=ALL-UNNAMED -jar "Verificador Bitcoin.jar" --mine-righto
+java --enable-native-access=ALL-UNNAMED -jar "Verificador Bitcoin.jar" --mine-genesis
 ```
 
-### Compilar desde el código fuente (PowerShell / Bash)
+### Compilar y ejecutar la versión C++20 (Clang + AVX2 + OpenCL)
+```powershell
+.\benchmarks\cpp\build_clang.ps1
+.\benchmarks\cpp\build\minador_hibrido.exe --bench
+.\benchmarks\cpp\build\minador_hibrido.exe --mine-actual
+```
+
+### Compilar el `.jar` desde el código fuente (PowerShell)
 ```powershell
 mkdir bin -Force
 javac -encoding UTF-8 -d bin (Get-ChildItem -Recurse -Filter *.java src).FullName
@@ -99,23 +129,29 @@ java -jar "Verificador Bitcoin.jar" --validar
 ## 📁 Estructura del Proyecto
 
 ```text
-src/com/diamon/
-├── bitcoin/
-│   ├── BloqueBitcoin.java                  # Modelo inmutable de los 6 campos de cabecera
-│   ├── ValidacionBloques.java              # Catálogo de bloques reales y suite CLI (--validar)
-│   └── Verificador.java                    # Punto de entrada (GUI Windows / modo CLI)
-├── cifrado/
-│   └── CifradoSha256ProtocoloBitcoin.java  # Cabecera 80B, Doble SHA-256, inspector y minador
-├── ui/
-│   ├── EstiloWindows.java                  # Sistema de diseño Windows 11 Fluent (tarjetas, botones, banners)
-│   ├── VentanaMinador.java                 # Shell principal con barra lateral de navegación
-│   ├── PanelVerificador.java               # Módulo 1: Verificador e inspector coloreado de 80 bytes
-│   ├── PanelMinado.java                    # Módulo 2: Laboratorio de Nonce, Avalancha y Minado CPU
-│   ├── PanelReloj.java                     # Módulo 3: Reloj Unix UTC y zonas horarias (caso Venezuela)
-│   └── PanelGuia.java                      # Módulo 4: Guía académica del protocolo (righto.com)
-└── utilidad/
-    ├── Binario.java                        # Hex/bytes, endianness y expansión/comparación de nBits
-    └── FechaBitcoin.java                   # Conversor moderno java.time (UTC e histórico IANA)
+├── BENCHMARKS.md                           # Resultados completos Java 26 vs C++ Clang (AVX2 + OpenCL)
+├── Verificador Bitcoin.jar                 # Ejecutable compilado (UI Windows 11 + CLI + Minador Híbrido)
+├── benchmarks/cpp/
+│   ├── minador_hibrido.cpp                 # Minador C++20 (Escalar + AVX2 8-Lane SIMD + OpenCL 3.0 iGPU)
+│   └── build_clang.ps1                     # Script de compilación Clang sin Visual Studio / Windows SDK
+└── src/com/diamon/
+    ├── bitcoin/
+    │   ├── BloqueBitcoin.java              # Modelo inmutable de los 6 campos de cabecera
+    │   ├── MinadorHibrido.java             # Minador híbrido Java 26 (CPU Midstate + OpenCL FFM iGPU)
+    │   ├── ValidacionBloques.java          # Catálogo de bloques reales y suite CLI (--validar)
+    │   └── Verificador.java                # Punto de entrada (GUI Windows / --validar / --bench / --mine-*)
+    ├── cifrado/
+    │   └── CifradoSha256ProtocoloBitcoin.java # Cabecera 80B, Doble SHA-256, inspector y minador
+    ├── ui/
+    │   ├── EstiloWindows.java              # Sistema de diseño Windows 11 Fluent
+    │   ├── VentanaMinador.java             # Shell principal con barra lateral de navegación
+    │   ├── PanelVerificador.java           # Módulo 1: Verificador e inspector coloreado de 80 bytes
+    │   ├── PanelMinado.java                # Módulo 2: Laboratorio de Nonce, Avalancha y Minado CPU
+    │   ├── PanelReloj.java                 # Módulo 3: Reloj Unix UTC y zonas horarias (caso Venezuela)
+    │   └── PanelGuia.java                  # Módulo 4: Guía académica del protocolo (righto.com)
+    └── utilidad/
+        ├── Binario.java                    # Hex/bytes, endianness y expansión/comparación de nBits
+        └── FechaBitcoin.java               # Conversor moderno java.time (UTC e histórico IANA)
 ```
 
 ---

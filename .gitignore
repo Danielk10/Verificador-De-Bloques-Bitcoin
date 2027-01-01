@@ -1,8 +1,16 @@
 # Archivos compilados y salida de build
 *.class
+*.obj
+*.o
+*.exe
+*.dll
+*.lib
+*.def
+*.pdb
 bin/
 out/
 build/
+benchmarks/cpp/build/
 target/
 
 # Archivos de log y volcados JVM
